@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Take, decorate, and download a keepsake photo strip.">
+  <title>Blooming Photo Booth</title>
+  <link rel="stylesheet" href="fonts.css">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="studio.js"></script>
+</head>
+<body>
+  <header><a href="./" class="brand">Blooming <span>Photo Booth</span></a><span class="local">Photos stay on this device</span></header>
+  <main>
+    <section class="intro">
+      <h1>Make a photo strip</h1>
+      <p>Take a few photos, add your favorite details, and save a little keepsake.</p>
+    </section>
+    <div class="workspace">
+      <section class="controls" aria-label="Photo strip controls">
+        <nav class="steps" aria-label="Editing steps">
+          <button type="button" data-step="capture" aria-current="step">Take photos</button>
+          <button type="button" data-step="decorate" disabled>Decorate</button>
+          <button type="button" data-step="save" disabled>Save</button>
+        </nav>
+        <section data-panel="capture">
+          <h2>Make it yours</h2>
+          <label for="layout">Layout</label>
+          <select id="layout"><option value="3">3 photos</option><option value="4">4 photos</option><option value="1">Single portrait</option></select>
+          <video id="camera" autoplay muted playsinline hidden></video>
+          <p id="status" role="status">Open the camera or choose photos from your device.</p>
+          <div class="actions">
+            <button type="button" id="open" class="primary">Open camera</button>
+            <button type="button" id="shoot" class="primary" hidden>Take photo</button>
+            <label class="button upload" for="upload">Choose photos<input id="upload" type="file" accept="image/*" multiple></label>
+          </div>
+          <button type="button" id="undo-photo" disabled>Remove last photo</button>
+        </section>
+        <section data-panel="decorate" hidden>
+          <h2>Decorate your strip</h2>
+          <label for="frame">Frame</label><select id="frame"></select>
+          <label for="caption">Caption</label><input id="caption" type="text" maxlength="48" placeholder="Write a little note">
+          <label for="font">Handwriting</label><select id="font"></select>
+          <label for="category">Stickers</label><select id="category"></select>
+          <p class="hint" id="asset-status" role="status"></p>
+          <div id="stickers" class="stickers" aria-label="Stickers"></div>
+          <div class="actions"><button type="button" id="undo-sticker" disabled>Remove last sticker</button><button type="button" id="to-save" class="primary">Next</button></div>
+        </section>
+        <section data-panel="save" hidden>
+          <h2>Save your strip</h2>
+          <p>Your keepsake downloads as a PNG.</p>
+          <button type="button" id="download" class="primary">Download PNG</button>
+          <p id="save-status" role="status"></p>
+        </section>
+      </section>
+      <section class="preview" aria-labelledby="preview-title">
+        <h2 id="preview-title">Preview</h2>
+        <canvas id="strip" role="img" aria-label="Photo strip preview"></canvas>
+        <p id="photo-count" role="status">0 of 3 photos</p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
