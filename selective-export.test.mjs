@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {selectiveExport} from './scripts/selective-export.mjs';
+const bytes=Buffer.from([137,80,78,71,13,10,26,10,1]),sha256=createHash('sha256').update(bytes).digest('hex');
+const entry={id:'bow-1',type:'sticker',subject:['bow','secret'],path:'assets/bow.png',sha256,source:{token:'private'}};
+const approvals=new Map([[entry.id,{status:'approved',sha256}]]);
+test('deny unapproved and explicitly unverified before reading',async()=>{const read=()=>{throw Error('unexpected read')};assert.equal((await selectiveExport([entry],new Map(),read)).files.size,0);assert.equal((await selectiveExport([{...entry,source:{assetRights:'unverified'}}],approvals,read)).files.size,0);});
+test('approved export uses stable ID and allowlisted metadata',async()=>{const r=await selectiveExport([entry],approvals,()=>bytes,{subjects:['bow']});assert.deepEqual(r.catalog,[{id:'bow-1',type:'sticker',subject:['bow'],path:'assets/bow-1.png',sha256}]);assert.deepEqual(r.files.get('assets/bow-1.png'),bytes);assert.equal((await selectiveExport([entry],approvals,()=>bytes,{subjects:['pearl']})).files.size,0);});
+test('reject traversal, duplicate IDs and changed bytes',async()=>{await assert.rejects(selectiveExport([{...entry,path:'assets/../secret.png'}],approvals,()=>bytes));await assert.rejects(selectiveExport([entry,entry],approvals,()=>bytes));await assert.rejects(selectiveExport([entry],approvals,()=>Buffer.from('secret')));});
