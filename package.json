@@ -1,1 +1,13 @@
-{"name":"blooming-photo-booth","version":"0.1.0","private":true,"type":"module","scripts":{"start":"node server.mjs","test":"node --test http.test.mjs"},"engines":{"node":">=22"}}
+{
+  "name": "blooming-photo-booth",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test http.test.mjs frame-geometry.test.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
