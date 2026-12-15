@@ -2,6 +2,12 @@ const get = id => document.getElementById(id)
 const canvas = get('strip')
 const pen = canvas.getContext('2d')
 const shots = []
+const slots = []
+const thumbnails = new WeakMap()
+let selectedPhoto = null
+let outputFile
+let outputUrl
+let outputRequest = 0
 const stickers = []
 const loaded = new Map()
 const frames = [
@@ -18,6 +24,98 @@ let cameraPending = false
 let uploading = false
 let currentStep = 'capture'
 let schedule = 0
+
+const slotCount = () => Number(get('layout').value)
+const filledSlots = () => slots.filter((photo, i) => i < slotCount() && photo).length
+const galleryButtons = document.querySelectorAll('[data-gallery]')
+const filename = 'blooming-photo-strip.png'
+const compact = matchMedia('(max-width: 680px)')
+
+function placePreview() {
+  const preview = get('preview')
+  if (compact.matches && currentStep === 'decorate') get('placement-status').after(preview)
+  else if (compact.matches && currentStep === 'save') get('download').parentElement.before(preview)
+  else document.querySelector('.workspace').append(preview)
+}
+compact.addEventListener('change', placePreview)
+
+function addPhoto(photo) {
+  shots.push(photo)
+  const empty = Array.from({length: slotCount()}, (_, i) => i).find(i => !slots[i])
+  if (empty !== undefined) slots[empty] = photo
+}
+
+function updatePhotoTray() {
+  get('photo-tray').replaceChildren(...shots.map((photo, i) => {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.draggable = true
+    button.setAttribute('aria-pressed', 'false')
+    const image = new Image()
+    image.alt = ''
+    image.draggable = false
+    if (!thumbnails.has(photo)) {
+      const thumb = document.createElement('canvas')
+      thumb.width = 124
+      thumb.height = 100
+      centerCrop(thumb.getContext('2d'), photo, 0, 0, thumb.width, thumb.height)
+      thumbnails.set(photo, thumb.toDataURL())
+    }
+    image.src = thumbnails.get(photo)
+    button.append(image, `รูปที่ ${i + 1}`)
+    button.addEventListener('click', () => selectPhoto(photo))
+    button.addEventListener('dragstart', event => {
+      selectPhoto(photo)
+      event.dataTransfer.setData('application/x-blooming-photo', String(i))
+      event.dataTransfer.effectAllowed = 'move'
+    })
+    return button
+  }))
+  selectPhoto(selectedPhoto, false)
+}
+
+function selectPhoto(photo, announce = true) {
+  selectedPhoto = photo
+  const i = shots.indexOf(photo)
+  Array.from(get('photo-tray').children).forEach((button, index) =>
+    button.setAttribute('aria-pressed', String(i === index)))
+  if (announce && i >= 0) get('placement-status').textContent = `เลือกรูปที่ ${i + 1} แล้ว แตะช่องที่จะวาง`
+}
+
+function placePhoto(photo, target) {
+  if (!shots.includes(photo) || target >= slotCount()) return
+  const previous = slots.indexOf(photo)
+  if (previous >= 0 && previous !== target) slots[previous] = slots[target]
+  slots[target] = photo
+  selectPhoto(null, false)
+  get('placement-status').textContent = `วางรูปที่ ${shots.indexOf(photo) + 1} ในช่อง ${target + 1} แล้ว`
+  render()
+}
+
+function photoSlot(index) {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = 'photo-slot'
+  button.addEventListener('click', () => {
+    if (selectedPhoto) placePhoto(selectedPhoto, index)
+    else if (slots[index]) selectPhoto(slots[index])
+    else get('placement-status').textContent = 'เลือกรูปด้านบนก่อน แล้วแตะช่องที่จะวาง'
+  })
+  button.addEventListener('dragover', event => {
+    if (!event.dataTransfer.types.includes('application/x-blooming-photo')) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'move'
+    button.classList.add('is-drop-target')
+  })
+  button.addEventListener('dragleave', () => button.classList.remove('is-drop-target'))
+  button.addEventListener('drop', event => {
+    event.preventDefault()
+    button.classList.remove('is-drop-target')
+    const indexText = event.dataTransfer.getData('application/x-blooming-photo')
+    if (/^\d+$/.test(indexText)) placePhoto(shots[Number(indexText)], index)
+  })
+  return button
+}
 
 function selectOption(select, value, label) {
   select.add(new Option(label, value))
@@ -40,9 +138,13 @@ function paintArt(image, x, y, size, angle) {
 }
 function render() {
   canvas.width = 600
-  const count = Number(get('layout').value)
+  const count = slotCount()
   const photoHeight = count === 1 ? 570 : 275
   canvas.height = 200 + count * (photoHeight + 16)
+  get('strip-wrap').style.setProperty('--strip-ratio', canvas.width / canvas.height)
+  const slotUI = get('photo-slots')
+  while (slotUI.children.length < count) slotUI.append(photoSlot(slotUI.children.length))
+  while (slotUI.children.length > count) slotUI.lastElementChild.remove()
   const frame = frames[Number(get('frame').value)] ?? frames[0]
   pen.fillStyle = frame.paper
   pen.fillRect(0, 0, canvas.width, canvas.height)
@@ -61,13 +163,19 @@ function render() {
     const photoX = (canvas.width - photoWidth) / 2
     const photoY = y + inset - (overlay ? 6 : 0)
     const innerHeight = overlay ? frameHeight - inset * 2 : photoHeight
+    const button = slotUI.children[i]
+    button.setAttribute('aria-label', slots[i] ? `ช่อง ${i + 1} รูปที่ ${shots.indexOf(slots[i]) + 1}` : `ช่อง ${i + 1} ว่าง`)
+    button.style.setProperty('--slot-x', `${100 * photoX / canvas.width}%`)
+    button.style.setProperty('--slot-y', `${100 * photoY / canvas.height}%`)
+    button.style.setProperty('--slot-width', `${100 * photoWidth / canvas.width}%`)
+    button.style.setProperty('--slot-height', `${100 * innerHeight / canvas.height}%`)
     pen.save()
     pen.beginPath()
     pen.roundRect(photoX, photoY, photoWidth, innerHeight, 13)
     pen.clip()
     pen.fillStyle = '#fffaf2'
     pen.fillRect(photoX, photoY, photoWidth, innerHeight)
-    if (shots[i]) centerCrop(pen, shots[i], photoX, photoY, photoWidth, innerHeight)
+    if (slots[i]) centerCrop(pen, slots[i], photoX, photoY, photoWidth, innerHeight)
     else {
       pen.fillStyle = '#625c51'
       pen.font = '24px system-ui'
@@ -93,13 +201,19 @@ function render() {
   pen.font = `42px "${family}", Georgia, serif`
   pen.fillStyle = frame.line
   pen.fillText(caption, 300, canvas.height - 66, 445)
-  get('photo-count').textContent = `${shots.length} of ${count} photos`
+  const filled = filledSlots()
+  const countLabel = `${filled}/${count} รูป`
+  get('capture-count').textContent = countLabel
+  get('photo-count').textContent = countLabel
+  get('photo-count').hidden = currentStep === 'capture'
   get('undo-photo').disabled = shots.length === 0
   get('undo-sticker').disabled = stickers.length === 0
   document.querySelector('[data-step=decorate]').disabled = shots.length === 0
-  document.querySelector('[data-step=save]').disabled = shots.length !== count
-  get('to-save').disabled = shots.length !== count
-  get('shoot').disabled = shots.length >= count || Boolean(schedule)
+  document.querySelector('[data-step=pickup]').disabled = filled !== count
+  get('to-pickup').disabled = filled !== count
+  get('shoot').disabled = filled === count || Boolean(schedule)
+  for (const button of galleryButtons) button.disabled = uploading || filled === count
+
 }
 async function loadImage(path) {
   if (!loaded.has(path)) {
@@ -122,12 +236,49 @@ function stopCamera() {
 function switchStep(step) {
   currentStep = step
   if (step !== 'capture') stopCamera()
+  if (step === 'capture' || step === 'decorate') clearOutput()
   for (const button of document.querySelectorAll('[data-step]')) {
-    if (button.dataset.step === step) button.setAttribute('aria-current', 'step')
+    const matching = button.dataset.step === step || (step === 'save' && button.dataset.step === 'pickup')
+    if (matching) button.setAttribute('aria-current', 'step')
     else button.removeAttribute('aria-current')
   }
   for (const panel of document.querySelectorAll('[data-panel]')) panel.hidden = panel.dataset.panel !== step
+  get('preview').hidden = step === 'pickup'
+  placePreview()
+  get('photo-slots').hidden = step !== 'decorate'
+  if (step === 'decorate') updatePhotoTray()
   render()
+  document.querySelector(`[data-panel="${step}"] h2`).focus()
+  if (step === 'pickup') prepareOutput()
+}
+
+function clearOutput() {
+  outputRequest++
+  outputFile = undefined
+  if (outputUrl) URL.revokeObjectURL(outputUrl)
+  outputUrl = undefined
+  get('printed-strip').removeAttribute('src')
+}
+
+async function prepareOutput() {
+  clearOutput()
+  const request = outputRequest
+  get('collect').disabled = true
+  get('pickup-status').textContent = 'กำลังเตรียมแถบรูป…'
+  await refreshFont()
+  if (request !== outputRequest) return
+  canvas.toBlob(blob => {
+    if (request !== outputRequest) return
+    if (!blob) {
+      get('pickup-status').textContent = 'เตรียมรูปไม่สำเร็จ ลองกลับไปแต่งรูปแล้วกดแต่งเสร็จอีกครั้ง'
+      return
+    }
+    outputFile = new File([blob], filename, {type: 'image/png'})
+    outputUrl = URL.createObjectURL(outputFile)
+    get('printed-strip').src = outputUrl
+    get('collect').disabled = false
+    get('pickup-status').textContent = ''
+  }, 'image/png')
 }
 async function refreshFont() {
   const family = get('font').value
@@ -165,7 +316,7 @@ function showStickers() {
 }
 function capture() {
   const video = get('camera')
-  if (video.readyState < 2 || shots.length >= Number(get('layout').value)) return
+  if (video.readyState < 2 || filledSlots() === slotCount()) return
   const photo = document.createElement('canvas')
   const scale = Math.min(1, 1400 / video.videoWidth)
   photo.width = Math.round(video.videoWidth * scale)
@@ -174,15 +325,30 @@ function capture() {
   context.translate(photo.width, 0)
   context.scale(-1, 1)
   context.drawImage(video, 0, 0, photo.width, photo.height)
-  shots.push(photo)
-  get('status').textContent = 'Photo taken.'
-  if (shots.length === Number(get('layout').value)) switchStep('decorate')
+  addPhoto(photo)
+  get('status').textContent = 'ถ่ายรูปแล้ว'
+  if (filledSlots() === slotCount()) switchStep('decorate')
   render()
 }
 for (const button of document.querySelectorAll('[data-step]')) {
   button.addEventListener('click', () => switchStep(button.dataset.step))
 }
-get('to-save').addEventListener('click', () => switchStep('save'))
+get('to-pickup').addEventListener('click', () => switchStep('pickup'))
+get('collect').addEventListener('click', () => {
+  if (!outputFile) return
+  get('save-status').textContent = ''
+  switchStep('save')
+})
+get('edit-again').addEventListener('click', () => switchStep('decorate'))
+for (const button of galleryButtons) {
+  button.addEventListener('click', () => {
+    if (currentStep === 'capture') {
+      stopCamera()
+      render()
+    }
+    get('upload').click()
+  })
+}
 get('open').addEventListener('click', async () => {
   if (cameraPending) return
   cameraPending = true
@@ -195,8 +361,13 @@ get('open').addEventListener('click', async () => {
     get('camera').hidden = false
     get('open').hidden = true
     get('shoot').hidden = false
-    get('status').textContent = 'Ready when you are.'
-  } catch { get('status').textContent = 'Camera unavailable. You can still choose photos from your device.' }
+    get('status').textContent = 'พร้อมถ่ายแล้ว'
+  } catch {
+    if (currentStep === 'capture') {
+      get('status').textContent = 'เปิดกล้องไม่ได้ เลือกรูปจากแกลเลอรีตรงนี้ได้เลย'
+      get('gallery').focus()
+    }
+  }
   finally { cameraPending = false; get('open').disabled = false }
 })
 get('shoot').addEventListener('click', () => {
@@ -216,11 +387,14 @@ get('upload').addEventListener('change', async event => {
   if (uploading) return
   uploading = true
   const files = [...event.target.files]
+  const initiatingStep = currentStep
+  let added = 0
+  render()
   event.target.value = ''
   let rejected = 0
   try {
     for (const file of files) {
-      if (shots.length >= Number(get('layout').value)) break
+      if (currentStep !== initiatingStep || filledSlots() === slotCount()) break
       if (!/^image\/(png|jpeg|webp|gif|avif|heic|heif)$/.test(file.type) || file.size > 20 * 1024 * 1024) {
         rejected++
         continue
@@ -235,36 +409,63 @@ get('upload').addEventListener('change', async event => {
         stored.width = Math.round(image.width * scale)
         stored.height = Math.round(image.height * scale)
         stored.getContext('2d').drawImage(image, 0, 0, stored.width, stored.height)
-        if (shots.length < Number(get('layout').value)) shots.push(stored)
+        if (currentStep === initiatingStep && filledSlots() < slotCount()) {
+          addPhoto(stored)
+          added++
+        }
       } catch { rejected++ }
       finally { URL.revokeObjectURL(url) }
     }
-    get('status').textContent = rejected ? 'Some photos could not open. Try JPG, PNG, or WebP under 20 MB.' : 'Photos added.'
-    if (shots.length === Number(get('layout').value)) switchStep('decorate')
-    render()
-  } finally { uploading = false }
+    const message = rejected ? 'บางรูปเปิดไม่ได้ ลองใช้ JPG, PNG หรือ WebP ขนาดไม่เกิน 20 MB' : ''
+    if (currentStep === initiatingStep && added) {
+      switchStep('decorate')
+      get('placement-status').textContent = message || `เพิ่ม ${added} รูปแล้ว`
+    } else if (currentStep === initiatingStep && rejected) {
+      get(currentStep === 'capture' ? 'status' : 'placement-status').textContent = message
+    }
+  } finally { uploading = false; render() }
 })
-get('undo-photo').addEventListener('click', () => { shots.pop(); render() })
+get('undo-photo').addEventListener('click', () => {
+  const removed = shots.pop()
+  const occupied = slots.indexOf(removed)
+  if (occupied >= 0) slots[occupied] = undefined
+  if (removed === selectedPhoto) selectPhoto(null, false)
+  render()
+})
 get('undo-sticker').addEventListener('click', () => { stickers.pop(); render() })
 get('layout').addEventListener('change', () => {
-  shots.splice(Number(get('layout').value))
+  slots.splice(slotCount())
+  for (const photo of shots) {
+    if (slots.includes(photo)) continue
+    const empty = Array.from({length: slotCount()}, (_, i) => i).find(i => !slots[i])
+    if (empty === undefined) break
+    slots[empty] = photo
+  }
   render()
 })
 get('frame').addEventListener('change', render)
 get('category').addEventListener('change', showStickers)
 get('caption').addEventListener('input', refreshFont)
 get('font').addEventListener('change', refreshFont)
-get('download').addEventListener('click', async () => {
-  await refreshFont()
-  canvas.toBlob(blob => {
-    if (!blob) { get('save-status').textContent = 'Could not create the PNG. Try again.'; return }
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(blob)
-    link.download = 'blooming-photo-strip.png'
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(link.href), 10000)
-    get('save-status').textContent = 'Your PNG is ready.'
-  }, 'image/png')
+get('download').addEventListener('click', () => {
+  if (!outputUrl) return
+  const link = document.createElement('a')
+  link.href = outputUrl
+  link.download = filename
+  link.click()
+  get('save-status').textContent = 'แถบรูปพร้อมดาวน์โหลดแล้ว'
+})
+get('share').addEventListener('click', async () => {
+  if (!outputFile) return
+  const data = {files: [outputFile], title: 'Blooming Photo Booth'}
+  if (!navigator.share || !navigator.canShare?.(data)) {
+    get('save-status').textContent = 'เบราว์เซอร์นี้แชร์ไฟล์รูปโดยตรงไม่ได้ กดดาวน์โหลด PNG แล้วแชร์ไฟล์ได้เลย'
+    return
+  }
+  try { await navigator.share(data) }
+  catch (error) {
+    if (error.name !== 'AbortError') get('save-status').textContent = 'แชร์รูปไม่สำเร็จ ลองดาวน์โหลด PNG ก่อนแชร์'
+  }
 })
 addEventListener('pagehide', stopCamera)
 for (const [i, frame] of frames.entries()) selectOption(get('frame'), i, frame.name)
