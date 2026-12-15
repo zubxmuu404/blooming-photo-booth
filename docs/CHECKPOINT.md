@@ -10,3 +10,6 @@ Pending: run npm test, verify actual geometry in private environment, rights-cle
 
 ## CI update
 Added .mjs MIME support (3721962), HTTP module and isolation assertions (a3b9d15), Node 22 standard Ubuntu CI with read-only permissions and five-minute timeout (67c4f38). No UI changes. GitHub returned no push workflow runs for 67c4f38 at inspection; test execution remains unverified. Next inspect Actions run, fix failures if any, then continue standalone engines. No paid services or deployment. Latest checkpoint SHA: resolve branch HEAD.
+
+## Verified CI result (supersedes pending status above)
+Run 49525384548, job 152475472042, tested 67c4f3895b3ef6b6ee928b8d5f87cceea39e496f. Logs inspected: Node 22.23.5, npm test, 5 passed, 0 failed, 0 skipped. Renderer test uses mocked canvas/Path2D; actual browser and private artwork still pending. Runner warns checkout/setup-node v4 target deprecated Node 20; upgrade actions in future maintenance. Documentation-only follow-up commits not yet verified. Next standalone sticker or capture engine. No UI, main, deployment changes.
