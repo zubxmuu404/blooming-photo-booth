@@ -66,3 +66,18 @@
   .controls .preview { margin-block: 14px; }
   .controls .strip-wrap { --preview-height: 310px; }
 }
+
+/* Phase 2: capture-only presentation; other panels retain existing styles. */
+body:has([data-panel="capture"]:not([hidden])) .workspace{display:block;max-width:850px;margin:auto}
+body:has([data-panel="capture"]:not([hidden])) #preview{display:none!important}
+body:has([data-panel="capture"]:not([hidden])) .controls{background:transparent;border:0;padding:0;color:#51445c}
+[data-panel="capture"]{text-align:center}
+[data-panel="capture"] #layout{width:auto;min-width:94px}
+[data-panel="capture"] label[for="layout"]{display:inline-block;margin-right:10px}
+[data-panel="capture"] video{width:100%;max-height:none;aspect-ratio:16/10;border:7px ridge #a9d9f4;border-radius:14px;background:#eef8ff;margin:12px auto}
+[data-panel="capture"] .actions{justify-content:center;align-items:center}
+[data-panel="capture"] #shoot{border:2px solid #51445c;background:#f7c4da;color:#51445c;border-radius:50%;min-width:68px;min-height:68px}
+[data-panel="capture"] #shoot:disabled{opacity:.5}
+[data-panel="capture"] #open{background:#ffe78f;color:#51445c;border:1px solid #51445c;border-radius:24px}
+[data-panel="capture"] #capture-count{font-variant-numeric:tabular-nums}
+@media(max-width:680px){[data-panel="capture"] video{aspect-ratio:4/3;border-width:5px}}
