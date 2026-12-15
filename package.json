@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test http.test.mjs frame-geometry.test.mjs sticker-transform.test.mjs photo-capture.test.mjs selective-export.test.mjs"
+    "test": "node --test http.test.mjs frame-geometry.test.mjs sticker-transform.test.mjs photo-capture.test.mjs selective-export.test.mjs editor-state.test.mjs"
   },
   "engines": {
     "node": ">=22"
