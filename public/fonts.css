@@ -1,0 +1,5 @@
+@font-face { font-family: "Bloom-Hand-1"; src: url("hand-drawnfont-regular.woff2") format("woff2"); font-style: normal; font-weight: 400; font-display: swap; unicode-range: U+0000-00FF; }
+@font-face { font-family: "Bloom-Hand-2"; src: url("hand-drawnfont2-regular.woff2") format("woff2"); font-style: normal; font-weight: 400; font-display: swap; unicode-range: U+0000-00FF; }
+@font-face { font-family: "Bloom-Hand-3"; src: url("hand-drawnfont3-regular.woff2") format("woff2"); font-style: normal; font-weight: 400; font-display: swap; unicode-range: U+0000-00FF; }
+@font-face { font-family: "Bloom-Hand-4"; src: url("hand-writethai01-regular.woff2") format("woff2"); font-style: normal; font-weight: 400; font-display: swap; unicode-range: U+0E00-0E7F, U+0020; }
+@font-face { font-family: "Bloom-Hand-5"; src: url("hand-writethai2-regular.woff2") format("woff2"); font-style: normal; font-weight: 400; font-display: swap; unicode-range: U+0E00-0E7F, U+0020; }
